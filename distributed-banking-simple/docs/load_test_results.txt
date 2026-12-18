@@ -1,0 +1,18 @@
+
+Phase 1: 50 concurrent account insertions
+  succeeded : 50   failed: 0
+  throughput: 163.9 ops/s   avg latency: 89.2 ms   p95: 126.4 ms
+
+Phase 2: 500 concurrent transfers (20 workers)
+  succeeded : 500   failed: 0
+  throughput: 50.0 ops/s   avg latency: 385.2 ms   p95: 1125.8 ms
+
+Phase 3: 20 concurrent sends, same idempotency key
+  succeeded : 20   failed: 0
+  throughput: 39.7 ops/s   avg latency: 443.5 ms   p95: 489.3 ms
+  distinct transfers created: 1 (expected 1)
+  money actually moved      : 5.00 (expected 5.00)
+
+Money conservation: before=50000 after=50000.00
+
+ALL CHECKS PASSED

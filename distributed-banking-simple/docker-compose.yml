@@ -1,0 +1,57 @@
+# Owner: Mohamed Hafez Mohamed Ibrahim (schema & cluster)
+# 3-node CockroachDB v23.1 cluster + HAProxy. The app itself is just
+# Python on your machine:  python bank.py ...
+#
+#   docker compose up -d          # start the cluster
+#   docker compose stop roach2    # node-failure demo: app keeps working
+#   docker compose start roach2   # node rejoins
+#   docker compose down -v        # stop and delete all data
+#
+# Admin UI: http://localhost:8080 (also 8081, 8082)   HAProxy stats: http://localhost:8404/stats
+
+services:
+  roach1:
+    image: cockroachdb/cockroach:v23.1.0
+    command: start --insecure --join=roach1,roach2,roach3
+    ports: ["26257:26257", "8080:8080"]
+    volumes: [roach1-data:/cockroach/cockroach-data]
+
+  roach2:
+    image: cockroachdb/cockroach:v23.1.0
+    command: start --insecure --join=roach1,roach2,roach3
+    ports: ["26258:26257", "8081:8080"]
+    volumes: [roach2-data:/cockroach/cockroach-data]
+
+  roach3:
+    image: cockroachdb/cockroach:v23.1.0
+    command: start --insecure --join=roach1,roach2,roach3
+    ports: ["26259:26257", "8082:8080"]
+    volumes: [roach3-data:/cockroach/cockroach-data]
+
+  # One-time cluster initialisation (safe if already initialised).
+  roach-init:
+    image: cockroachdb/cockroach:v23.1.0
+    depends_on: [roach1, roach2, roach3]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          /cockroach/cockroach init --insecure --host=roach1 && exit 0
+          sleep 2
+        done
+        exit 0
+
+  # Failover + load balancing (Owner: Youssef Fattouh).
+  # Health-checks each node, routes SQL round-robin to live nodes only,
+  # so all nodes are utilised and a dead node is skipped automatically.
+  haproxy:
+    image: haproxy:2.8
+    depends_on: [roach1, roach2, roach3]
+    ports: ["26260:26257", "8404:8404"]
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+volumes:
+  roach1-data:
+  roach2-data:
+  roach3-data:
